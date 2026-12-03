@@ -156,6 +156,24 @@ Go to Project > Settings > Environment Variables, Production, then redeploy:
 3. Start **iOS to TestFlight**. Do this again after any change under `ios/` or `app-shell/`, or
    to a native package.
 
+**If the upload fails with `401 NOT_AUTHORIZED`** ("Provide a properly configured and signed
+bearer token"), Apple is rejecting the API key itself. The first build, on 2026-12-03, failed
+this way after building and signing the app. The key's role is not the cause: a role without
+enough access gets 403, not 401. Check these:
+
+- **In App Store Connect,** go to Users and Access > Integrations > App Store Connect API >
+  **Team Keys**. The key must be there and active. An Individual key from a personal profile
+  does not work.
+- **In Codemagic,** the `cvfixaren` integration must hold this key's **Issuer ID** (the UUID
+  above the key table) and its **Key ID**.
+- **The `.p8` file** must be the one downloaded for that key. Its file name,
+  `AuthKey_<Key ID>.p8`, contains the Key ID, so you can check it. Apple allows one download
+  only. If the file is lost, revoke the key, make a new one with the role App Manager, and
+  replace it in Codemagic under the same name.
+
+The workflow's first step (`app-store-connect apps get`) now catches this in seconds, before
+the build. It also checks that `APP_STORE_APPLE_ID` is the app's numeric Apple ID.
+
 ### Supabase
 
 1. **Auth > Email templates.** Keep the link and add the code to both **Magic Link** (existing

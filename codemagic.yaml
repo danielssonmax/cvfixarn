@@ -13,7 +13,8 @@
 #   2. Set APP_STORE_APPLE_ID below to the app's Apple ID (the number under
 #      App Information in App Store Connect).
 #
-# Copied from Bostadscentralen's working file; not yet run for this app.
+# Copied from Bostadscentralen's working file. First run 2026-12-03: build and
+# signing worked, the upload did not (see the first script step).
 
 workflows:
   ios-testflight:
@@ -29,10 +30,24 @@ workflows:
       vars:
         XCODE_PROJECT: "ios/App/App.xcodeproj"
         XCODE_SCHEME: "App"
-        APP_STORE_APPLE_ID: "MQ6DDS9LQW" # TODO(owner): the app's Apple ID from App Store Connect
+        # TODO(owner): the app's Apple ID: digits only, like Bostadscentralen's 6840949689.
+        # App Store Connect > Apps > CVfixaren > App Information > Apple ID. Not the Team ID or Key ID.
+        APP_STORE_APPLE_ID: "6842340703"
       node: 22
       xcode: latest
     scripts:
+      # The first build (2026-12-03) built and signed the app, then failed at the upload
+      # with HTTP 401 from App Store Connect. This step catches that in seconds.
+      - name: Check the App Store Connect key and the app's Apple ID
+        script: |
+          case "$APP_STORE_APPLE_ID" in
+            ''|*[!0-9]*)
+              echo "APP_STORE_APPLE_ID is \"$APP_STORE_APPLE_ID\". It must be the app's Apple ID, digits only (App Information in App Store Connect)."
+              exit 1 ;;
+          esac
+          # Fails on HTTP 401 if Apple rejects the "cvfixaren" key (wrong Issuer ID, Key ID
+          # or .p8, or a revoked key), and on 404 if no app has this Apple ID.
+          app-store-connect apps get "$APP_STORE_APPLE_ID"
       - name: Install packages
         script: npm ci
       - name: Copy the offline page and plugin list into the native project
