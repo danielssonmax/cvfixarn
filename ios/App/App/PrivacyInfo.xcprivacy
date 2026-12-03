@@ -4,8 +4,10 @@
   The app's privacy manifest. It must agree with the privacy answers in App
   Store Connect (docs/ios-app.md lists them). The app does no tracking: in the
   app the site loads no Google tag, pixel or analytics (lib/app-mode.ts).
-  Data is collected to run the service only, and linked to the account: the
-  CV's contact details, photo and text, the account, and the purchase.
+  Data is collected to run the service and linked to the account: the CV's
+  contact details, photo and text, the account, and the purchase. The email
+  address is also used for our own emails: the reminder about an unfinished
+  CV and the job alerts (Developer's Advertising or Marketing).
   Diagnostics (purchase errors the paywall reports) are not linked.
 -->
 <plist version="1.0">
@@ -26,6 +28,8 @@
 			<key>NSPrivacyCollectedDataTypePurposes</key>
 			<array>
 				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+				<!-- The reminder about an unfinished CV (/api/cron/abandoned-cv) and the job alerts. -->
+				<string>NSPrivacyCollectedDataTypePurposeDeveloperAdvertising</string>
 			</array>
 		</dict>
 		<dict>

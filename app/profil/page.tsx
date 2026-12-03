@@ -333,7 +333,7 @@ export default function ProfilePage() {
                             
                             <DropdownMenu open={openDropdownId === cv.id} onOpenChange={(open) => setOpenDropdownId(open ? cv.id : null)}>
                               <DropdownMenuTrigger asChild onClick={(e) => e.preventDefault()}>
-                                <button aria-label="Fler val" className="p-1.5 hover:bg-ink-50 rounded-md sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity">
+                                <button aria-label="Fler val" className="p-1.5 hover:bg-ink-50 rounded-md sm:[@media(hover:hover)]:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 transition-opacity [@media(pointer:coarse)]:p-2.5">
                                   <MoreVertical className="h-4 w-4 text-gray-600" />
                                 </button>
                               </DropdownMenuTrigger>
@@ -385,7 +385,7 @@ export default function ProfilePage() {
                         
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild onClick={(e) => e.preventDefault()}>
-                            <button aria-label="Fler val" className="p-2 hover:bg-ink-50 rounded-md sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity">
+                            <button aria-label="Fler val" className="p-2 hover:bg-ink-50 rounded-md sm:[@media(hover:hover)]:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 transition-opacity [@media(pointer:coarse)]:p-2.5">
                               <MoreVertical className="h-4 w-4 text-gray-600" />
                             </button>
                           </DropdownMenuTrigger>

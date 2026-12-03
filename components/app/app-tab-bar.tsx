@@ -63,26 +63,29 @@ export function AppTabBar() {
       aria-label="Appens flikar"
       className="fixed inset-x-0 bottom-0 z-50 hidden h-[var(--app-tabbar)] border-t border-ink-100 bg-white/95 pb-[var(--app-bottom)] backdrop-blur-md app:flex"
     >
-      {TABS.map((tab) => {
-        const active = tab.active(pathname)
-        const Icon = tab.icon
-        return (
-          <Link
-            prefetch={false}
-            key={tab.href}
-            href={tab.href}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              // The whole column is the button, the full 4rem high.
-              "flex flex-1 flex-col items-center justify-center gap-1 text-xs font-medium transition-colors active:bg-ink-50",
-              active ? "text-brand-700" : "text-ink-500",
-            )}
-          >
-            <Icon className="h-6 w-6" strokeWidth={active ? 2.4 : 1.8} aria-hidden="true" />
-            {tab.title}
-          </Link>
-        )
-      })}
+      {/* On an iPad the four tabs stay together in the middle, as in iPadOS. */}
+      <div className="mx-auto flex w-full max-w-xl">
+        {TABS.map((tab) => {
+          const active = tab.active(pathname)
+          const Icon = tab.icon
+          return (
+            <Link
+              prefetch={false}
+              key={tab.href}
+              href={tab.href}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                // The whole column is the button, the full 4rem high.
+                "flex flex-1 flex-col items-center justify-center gap-1 text-xs font-medium transition-colors active:bg-ink-50",
+                active ? "text-brand-700" : "text-ink-500",
+              )}
+            >
+              <Icon className="h-6 w-6" strokeWidth={active ? 2.4 : 1.8} aria-hidden="true" />
+              {tab.title}
+            </Link>
+          )
+        })}
+      </div>
     </nav>
   )
 }

@@ -47,6 +47,53 @@ The roadmap and the lessons from Bostadscentralen are in `docs/ios-app-brief.md`
     their Apple settings first.
 - **Errors in the app** go to `/api/client-error`. In Vercel's logs, search for `[client-error]`.
 
+## iPhone and iPad
+
+The app runs on both (`TARGETED_DEVICE_FAMILY = "1,2"`, chosen on 2026-12-03). The iPhone is
+portrait only. The iPad turns to every orientation and works in Split View and Slide Over. There
+it uses the site's tablet and desktop layouts, so the editor and the preview sit side by side
+from 640 px wide. **Once a version with iPad support is released, a later version cannot drop
+it.**
+
+On an iPad the web view's user agent says Mac, not iPad. The site therefore never guesses the
+device from the user agent. Only the `CVfixarenApp/` token and the screen width decide.
+
+Rules in `app/globals.css` (app mode only):
+
+- **Page height:** a page is at least the screen minus the status bar and the tab bar
+  (`.min-h-screen`). Before this, every page was taller than the screen: short pages scrolled,
+  and the CV editor could be dragged up under the status bar.
+- **Dialogs** (`.dialog-frame`, `components/ui/dialog.tsx`) stay between the status bar and the
+  home indicator, and scroll when they are taller than that. Do not put `overflow-hidden` on a
+  `DialogContent`: on a 320 × 568 screen it cut off the bottom of the signup popup.
+- **Text fields** in app mode use 16px text at every width. Under 16px, iOS zooms in when the
+  field gets focus.
+- **Controls:** never show one only on hover. Hide it until hover only where hover exists
+  (`[@media(hover:hover)]:opacity-0`).
+
+How it was checked on 2026-12-03: Puppeteer rendered every page in app mode at these sizes,
+with the safe areas set by hand, because Chrome has none:
+
+- 320 × 568 (iPhone SE first generation, or Display Zoom)
+- 375 × 667 (iPhone SE)
+- 375 × 812 (mini)
+- 393 × 852 (iPhone 16)
+- 440 × 956 (Pro Max)
+- 744 × 1133 (iPad mini)
+- 768 × 1024 (iPad with a home button)
+- 820 × 1180 (iPad Air)
+- 1180 × 820 (iPad Air, landscape)
+- 1024 × 1366 and 1366 × 1024 (iPad Pro 13")
+- 678 × 1024 (Split View)
+- 320 × 1024 (Slide Over)
+
+The script also opened the popups: login and signup, CV import, download, the phone preview and
+the editor's menus. It checked three things: nothing sticks out sideways, nothing sits under the
+status bar, the home indicator or the tab bar, and every popup either fits or scrolls.
+
+To look at app mode yourself in desktop Chrome, open the developer tools, choose a device size,
+and set the user agent (Network conditions) to one that ends with `CVfixarenApp/1.0`.
+
 ## Membership per provider
 
 `premium.premium_sources` lists what grants Premium:
@@ -84,7 +131,7 @@ code falls back to writing `premium` directly, as before, so the deploy order ca
 |---|---|
 | `capacitor.config.ts` | App id `se.cvfixaren.app`, the site URL, the user-agent token, the offline page |
 | `app-shell/` | `offline.html` (shown when the site cannot be reached) and a fallback `index.html` |
-| `ios/` | The Xcode project (Swift Package Manager). Info.plist in Swedish, portrait on iPhone, permission texts, `PrivacyInfo.xcprivacy`, no entitlements |
+| `ios/` | The Xcode project (Swift Package Manager), for iPhone and iPad. Info.plist in Swedish, portrait on iPhone, every orientation on iPad, permission texts, `PrivacyInfo.xcprivacy`, no entitlements |
 | `codemagic.yaml` | The "iOS to TestFlight" workflow |
 | `scripts/build-app-assets.cjs` | Builds the splash screens and, from `public/brand/app-icon-1024.png`, the app icon |
 | `tests/app-mode.test.cjs` | `npm test` |
@@ -202,17 +249,19 @@ After that, a processed build can be added to an external group by hand, without
    template stopped logins for 19 hours.
 2. **Auth > Providers > Email:** "Email OTP length" must be **6** (`LOGIN_CODE_LENGTH` in
    `components/app/email-code-step.tsx`).
-3. **The review account:**
-   - Create an account for Apple's reviewers.
-   - Give it a password under Auth > Users.
-   - Reviewers cannot read an inbox, so the app's login has a "Logga in med lösenord" link for
-     this account.
-   - Keep it out of the reminder and job emails:
-
-   ```sql
-   UPDATE public.premium SET marketing_opt_out = true
-   WHERE uid = (SELECT id FROM auth.users WHERE email = '<the review account>');
-   ```
+3. **The review account** `appreview@cvfixaren.se` (`lib/review-account.ts`). It was created
+   on 2026-12-03 with `node scripts/create-review-account.cjs`.
+   - **Password login:** its inbox does not exist. Typing the address in the login or signup
+     popup therefore opens the password field instead of sending a code.
+   - **Free:** it is a normal free account, so the reviewer can buy Premium with a sandbox
+     Apple ID.
+   - **No email:** its premium row has `marketing_opt_out`, so the reminder and job-alert
+     emails skip it.
+   - **The password** is in `cvfixaren-app-review-account.txt` in your home folder, never in
+     the repository.
+   - **If Apple deletes the account,** or the password is lost:
+     - Run the script again: it recreates a missing account.
+     - Use `--reset-password` to replace the password, then update it in App Store Connect.
 
 4. **Run the migration** `supabase/migrations/20261202000000_premium_sources.sql` in the SQL
    editor.
@@ -238,8 +287,10 @@ Capacitor's placeholder icon, and App Review rejects that.
 These must match `ios/App/App/PrivacyInfo.xcprivacy`.
 
 - **Data used for tracking:** none.
+- **Email address:** linked to the account. Used for app functionality, and for Developer's
+  Advertising or Marketing: the reminder email about an unfinished CV
+  (`/api/cron/abandoned-cv`).
 - **Data collected, all linked to the account and used for app functionality only:**
-  - email address
   - name
   - phone number
   - physical address
@@ -249,21 +300,31 @@ These must match `ios/App/App/PrivacyInfo.xcprivacy`.
   - purchase history
 - **Diagnostics** (errors): not linked to the account.
 
-### Review notes
+### The App Store submission
 
-- The review account's email and password.
-- One sentence on what the app is: a Swedish CV builder.
-- Where Premium is bought: download a CV, then the paywall.
-- Where the account is deleted: Konto > Radera konto.
+`docs/app-store-submission.md` has every field of the App Store Connect submission, written for
+the agent that fills it in. It covers:
+- the app information, age rating, price and availability
+- the privacy answers
+- the subscription
+- the store text
+- the review notes
+
+It also lists the **OWNER** values that only you can give, and the checks to make before
+submitting.
 
 Apple usually asks for a screen recording of the purchase and the deletion, so make one on
 TestFlight.
 
 ## Not verified yet
 
-- **Nothing has run on an iPhone.** These all need a TestFlight build:
+- **Little has run on a device yet.** Build 1 (iPhone only) reached TestFlight. These all need
+  a TestFlight build, on an iPhone and an iPad:
   - the safe areas
   - the tab bar
+  - on the iPad: rotation, Split View and the editor side by side
+  - the keyboard: when it opens, iOS moves the page so the field stays in view. Check the editor
+    and the popups on a small iPhone in particular.
   - the offline page (`server.errorPath` is documented for Android only)
   - the in-app browser
   - the share sheet for the PDF
@@ -284,4 +345,5 @@ TestFlight.
   - The 48-hour rule before a Stripe member may cancel on `/profil/konto`.
 - **The LinkedIn import** fetches profiles through a scraping service (iScraper). In an app this
   may be questioned under guideline 5.2.2. Hiding it in the app is one line if Apple asks.
-- **The App Store screenshots and description** are still to be made.
+- **The App Store screenshots and description** are still to be made. Because the app supports
+  iPad, App Store Connect asks for iPad screenshots (the 13-inch size) as well as iPhone ones.

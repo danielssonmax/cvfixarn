@@ -159,9 +159,10 @@ interface PasswordStepProps {
 }
 
 /**
- * Password login, offered in the app only. Accounts are created with a random
- * password nobody knows, so it serves one account: the one whose password is
- * set by hand in Supabase for Apple's reviewers, who cannot read its inbox.
+ * Password login. Accounts are created with a random password nobody knows, so it
+ * serves one account: Apple's review account (lib/review-account.ts), whose inbox
+ * does not exist. Typing that address in the login or signup popup opens this
+ * step. The app also offers it from a "Logga in med lösenord" link.
  */
 export function PasswordStep({ initialEmail, onLoggedIn, onBack }: PasswordStepProps) {
   const [email, setEmail] = useState(initialEmail)

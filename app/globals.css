@@ -74,6 +74,25 @@
   html[data-app] body:has([data-app-fullscreen]) {
     padding-bottom: 0;
   }
+  /* Page wrappers use min-h-screen to fill the screen. In the app the body's padding
+     already holds the status bar and the tab bar, so a full screen on top of that
+     made every page taller than the screen. Short pages scrolled, and the CV editor
+     could be dragged up under the status bar. */
+  html[data-app] body .min-h-screen {
+    min-height: calc(100vh - var(--app-top) - var(--app-tabbar));
+  }
+  /* iOS zooms the page in when a text field under 16px gets focus, and it stays
+     zoomed. On phones the fields are already 16px (text-base). The layouts for wider
+     screens, iPad included, switch to text-sm. */
+  html[data-app] :is(input, textarea, select):is(.text-xs, .text-sm, .sm\:text-sm, .md\:text-sm, .lg\:text-sm) {
+    font-size: 16px;
+  }
+  /* Dialogs (components/ui/dialog.tsx) sit between the status bar and the home
+     indicator, never under them. */
+  html[data-app] .dialog-frame {
+    top: calc(50% + (var(--app-top) - var(--app-bottom)) / 2);
+    max-height: calc(100vh - var(--app-top) - var(--app-bottom) - 2rem);
+  }
   /* The status bar strip stays opaque, so the page never scrolls visibly
      behind the clock. Sticky headers stop just below it (app:top-[var(--app-top)]). */
   html[data-app] body::before {
@@ -239,6 +258,13 @@
 
 /* ── Components ───────────────────────────────────────────────── */
 @layer components {
+  /* Every dialog's frame (components/ui/dialog.tsx). Its max-h-[90dvh] utility
+     overrides this, except on iOS before 15.4, which has no dvh and drops that
+     rule. Without this fallback a tall dialog there could not scroll. */
+  .dialog-frame {
+    max-height: 90vh;
+  }
+
   .hover-lift {
     transition: transform 0.3s var(--ease-out), box-shadow 0.3s var(--ease-out);
   }

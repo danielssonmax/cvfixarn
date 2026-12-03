@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { supabase } from "@/lib/supabase"
 import { isApp } from "@/lib/app-mode"
 import { EmailCodeStep, PasswordStep } from "@/components/app/email-code-step"
+import { isReviewAccount } from "@/lib/review-account"
 
 interface LoginPopupProps {
   isOpen: boolean
@@ -46,6 +47,13 @@ export function LoginPopup({ isOpen, onClose, onOpenSignup }: LoginPopupProps) {
       return
     }
 
+    // Apple's review account has no inbox: it signs in with its password.
+    if (isReviewAccount(email)) {
+      setError("")
+      setStep("password")
+      return
+    }
+
     setIsLoading(true)
     setError("")
 
@@ -79,7 +87,7 @@ export function LoginPopup({ isOpen, onClose, onOpenSignup }: LoginPopupProps) {
 
   return (
     <Dialog open={isOpen} onOpenChange={closeAndReset}>
-      <DialogContent className="sm:max-w-md p-0 border-0 !duration-0 !animate-none data-[state=open]:!animate-none data-[state=closed]:!animate-none !rounded-2xl overflow-hidden">
+      <DialogContent className="sm:max-w-md p-0 border-0 !duration-0 !animate-none data-[state=open]:!animate-none data-[state=closed]:!animate-none !rounded-2xl overflow-y-auto">
         <DialogTitle className="sr-only">Logga in</DialogTitle>
         <div className="w-full bg-white p-6 sm:p-7">
           {/* Header */}

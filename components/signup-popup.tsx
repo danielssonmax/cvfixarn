@@ -7,7 +7,8 @@ import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/contexts/AuthContext"
 import { getGclid, getGbraid, getReferrer } from "@/lib/gclid-utils"
 import { isApp } from "@/lib/app-mode"
-import { EmailCodeStep } from "@/components/app/email-code-step"
+import { EmailCodeStep, PasswordStep } from "@/components/app/email-code-step"
+import { isReviewAccount } from "@/lib/review-account"
 
 interface SignupPopupProps {
   isOpen: boolean
@@ -24,6 +25,8 @@ export function SignupPopup({ isOpen, onClose, onOpenLogin, onSignupSuccess }: S
   // The iOS app: the account exists, and its login email's code is typed here
   // instead of opening the link (components/app/email-code-step.tsx).
   const [codeStep, setCodeStep] = useState(false)
+  // Apple's review account (lib/review-account.ts) has no inbox and signs in with its password.
+  const [passwordStep, setPasswordStep] = useState(false)
   const { checkAuthStatus } = useAuth()
 
   const requestLoginEmail = async (emailAddress: string) => {
@@ -48,6 +51,7 @@ export function SignupPopup({ isOpen, onClose, onOpenLogin, onSignupSuccess }: S
   const handleCodeLogin = async () => {
     await checkAuthStatus()
     setCodeStep(false)
+    setPasswordStep(false)
     onClose()
     onSignupSuccess?.()
   }
@@ -55,6 +59,14 @@ export function SignupPopup({ isOpen, onClose, onOpenLogin, onSignupSuccess }: S
   const handleSignup = async () => {
     if (!email) {
       setError("Vänligen ange en e-postadress")
+      return
+    }
+
+    // Before signUp: the review account exists, and the fallback below would
+    // send a login email to an inbox that does not exist.
+    if (isReviewAccount(email)) {
+      setError("")
+      setPasswordStep(true)
       return
     }
 
@@ -166,7 +178,7 @@ export function SignupPopup({ isOpen, onClose, onOpenLogin, onSignupSuccess }: S
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-md p-0 border-0 !duration-0 !animate-none data-[state=open]:!animate-none data-[state=closed]:!animate-none !rounded-2xl overflow-hidden">
+      <DialogContent className="sm:max-w-md p-0 border-0 !duration-0 !animate-none data-[state=open]:!animate-none data-[state=closed]:!animate-none !rounded-2xl overflow-y-auto">
         <DialogTitle className="sr-only">Skapa ditt CV</DialogTitle>
         <div className="w-full bg-white p-6 sm:p-7">
           {/* Header */}
@@ -175,7 +187,13 @@ export function SignupPopup({ isOpen, onClose, onOpenLogin, onSignupSuccess }: S
             Ladda ned ditt CV som PDF, spara och redigera när som helst—allt på ett ställe.
           </p>
 
-          {codeStep ? (
+          {passwordStep ? (
+            <PasswordStep
+              initialEmail={email}
+              onLoggedIn={() => void handleCodeLogin()}
+              onBack={() => setPasswordStep(false)}
+            />
+          ) : codeStep ? (
             <EmailCodeStep
               email={email}
               onLoggedIn={() => void handleCodeLogin()}

@@ -3344,7 +3344,8 @@ const ResumeEditor = forwardRef<ResumeEditorHandle, ResumeEditorProps>(({ select
               />
           </div>
           {/* Preview controls */}
-          <div className="relative w-full px-4 py-3 border-t border-white/10" style={{ backgroundColor: '#111b2e' }}>
+          {/* app:pb keeps the controls clear of the iPad's home indicator. */}
+          <div className="relative w-full px-4 py-3 app:pb-[calc(0.75rem_+_var(--app-bottom))] border-t border-white/10" style={{ backgroundColor: '#111b2e' }}>
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <div className="flex items-center gap-3">
                 <div ref={templateDropdownRef}>

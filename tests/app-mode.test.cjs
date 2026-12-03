@@ -136,16 +136,25 @@ test('the app styles are keyed on data-app and cost the web nothing', () => {
   assert.match(read('components/header.tsx'), /sticky top-0[^"]*app:top-\[var\(--app-top\)\]/);
 });
 
-test('the native project is an iPhone app in portrait with its permission texts', () => {
+test('the native project is an iPhone and iPad app with its permission texts', () => {
   const plist = read('ios/App/App/Info.plist');
   const value = (key) => plist.match(new RegExp(`<key>${key}</key>\\s*<(?:string>([^<]*)</string|(true|false)/|array>([\\s\\S]*?)</array)>`))?.slice(1).find((v) => v !== undefined);
   // Without these, choosing "Take Photo" for the CV photo ends the app.
   assert.ok(value('NSCameraUsageDescription'));
   assert.ok(value('NSPhotoLibraryUsageDescription'));
   assert.equal(value('ITSAppUsesNonExemptEncryption'), 'false');
+  // iPhone: portrait. iPad: every orientation, which iPadOS requires for Split View
+  // and Slide Over unless the app asks for the full screen (it does not).
   assert.deepEqual(value('UISupportedInterfaceOrientations').match(/UIInterfaceOrientation\w+/g), ['UIInterfaceOrientationPortrait']);
+  assert.deepEqual(value('UISupportedInterfaceOrientations~ipad').match(/UIInterfaceOrientation\w+/g).sort(), [
+    'UIInterfaceOrientationLandscapeLeft', 'UIInterfaceOrientationLandscapeRight', 'UIInterfaceOrientationPortrait', 'UIInterfaceOrientationPortraitUpsideDown',
+  ]);
+  assert.doesNotMatch(plist, /UIRequiresFullScreen/);
+  // One window: the web view is not built for two copies of the app side by side.
+  assert.equal(value('UIApplicationSupportsMultipleScenes'), 'false');
   const project = read('ios/App/App.xcodeproj/project.pbxproj');
-  assert.deepEqual([...new Set(project.match(/TARGETED_DEVICE_FAMILY = [^;]+;/g))], ['TARGETED_DEVICE_FAMILY = 1;']);
+  // 1 is iPhone, 2 is iPad. Once a version with iPad is released, iPad cannot be dropped again.
+  assert.deepEqual([...new Set(project.match(/TARGETED_DEVICE_FAMILY = [^;]+;/g))], ['TARGETED_DEVICE_FAMILY = "1,2";']);
   assert.deepEqual([...new Set(project.match(/PRODUCT_BUNDLE_IDENTIFIER = [^;]+;/g))], ['PRODUCT_BUNDLE_IDENTIFIER = se.cvfixaren.app;']);
   assert.match(read('capacitor.config.ts'), /appId: "se\.cvfixaren\.app"/);
   // The privacy manifest is part of the app bundle, not just a file in the folder.
@@ -234,4 +243,59 @@ test('in the app the CV goes to the AI provider only after the user has agreed',
   assert.match(dialog, /onClick=\{requestAnalysis\}/);
   assert.doesNotMatch(dialog, /onClick=\{analyse\}/);
   assert.match(read('components/app/ai-consent.tsx'), /Anthropic/);
+});
+
+test('pages fit every iPhone and iPad: no extra height, popups scroll, nothing only on hover', () => {
+  const css = read('app/globals.css');
+  // A page is never a full screen plus the status bar and tab bar (the editor could be dragged up).
+  assert.match(css, /html\[data-app\] body \.min-h-screen \{\s*min-height: calc\(100vh - var\(--app-top\) - var\(--app-tabbar\)\);/);
+  // Dialogs stay between the status bar and the home indicator, and scroll on iOS before 15.4 (no dvh).
+  assert.match(read('components/ui/dialog.tsx'), /"dialog-frame fixed [^"]*max-h-\[90dvh\][^"]*overflow-y-auto/);
+  assert.match(css, /\.dialog-frame \{\s*max-height: 90vh;/);
+  assert.match(css, /html\[data-app\] \.dialog-frame \{\s*top: calc\(50% \+ \(var\(--app-top\) - var\(--app-bottom\)\) \/ 2\);\s*max-height: calc\(100vh - var\(--app-top\) - var\(--app-bottom\) - 2rem\);/);
+  // overflow-hidden on a dialog cut off its last lines on a 320 x 568 screen.
+  for (const file of ['components/login-popup.tsx', 'components/signup-popup.tsx']) {
+    assert.doesNotMatch(read(file).match(/<DialogContent className="([^"]*)"/)[1], /overflow-hidden/, file);
+  }
+  // iOS zooms in on a focused field under 16px.
+  const smallFields = css.match(/html\[data-app\] :is\(input, textarea, select\):is\(([^)]*)\) \{\s*font-size: 16px;/);
+  assert.ok(smallFields, 'the 16px rule for fields in the app');
+  for (const cls of ['.text-sm', '.md\\:text-sm']) assert.ok(smallFields[1].includes(cls), cls);
+  // A touch screen has no hover: hide a control until hover only where hover exists.
+  for (const file of ['app/profil/page.tsx', 'components/resume-editor.tsx', 'components/cv-optimize-dialog.tsx']) {
+    assert.doesNotMatch(read(file), /(?<!\]:)(?:sm:|md:|lg:|\s)opacity-0 [^"]*group-hover:opacity-100(?![^"]*pointer-events-none)/, file);
+  }
+  // The iPad's home indicator: the editor's preview controls leave room for it.
+  assert.match(read('components/resume-editor.tsx'), /app:pb-\[calc\(0\.75rem_\+_var\(--app-bottom\)\)\]/);
+});
+
+test("Apple's review account signs in with its password, never an email it cannot receive", () => {
+  const { isReviewAccount, REVIEW_ACCOUNT_EMAIL } = loadLib()('review-account');
+  assert.equal(isReviewAccount(REVIEW_ACCOUNT_EMAIL), true);
+  assert.equal(isReviewAccount(`  ${REVIEW_ACCOUNT_EMAIL.toUpperCase()} `), true, 'as typed on a phone');
+  assert.equal(isReviewAccount('someone@example.com'), false);
+  assert.equal(isReviewAccount(''), false);
+  assert.equal(isReviewAccount(undefined), false);
+
+  // Both popups test the address before anything sends an email.
+  const login = read('components/login-popup.tsx');
+  assert.ok(login.indexOf('if (isReviewAccount(email))') > 0);
+  assert.ok(login.indexOf('if (isReviewAccount(email))') < login.indexOf('await sendLoginEmail()'), 'login: before the code is sent');
+  assert.match(login, /if \(isReviewAccount\(email\)\) \{\s*setError\(""\)\s*setStep\("password"\)\s*return/);
+  const signup = read('components/signup-popup.tsx');
+  assert.ok(signup.indexOf('if (isReviewAccount(email))') > 0);
+  assert.ok(signup.indexOf('if (isReviewAccount(email))') < signup.indexOf('supabase.auth.signUp('), 'signup: before signUp, whose fallback sends a code');
+  assert.match(signup, /passwordStep \? \(\s*<PasswordStep/);
+
+  // The script that makes the account reads the same address, and keeps the password out of the repository.
+  const script = read('scripts/create-review-account.cjs');
+  assert.match(script, /lib\/review-account\.ts/);
+  assert.match(script, /os\.homedir\(\)/);
+  assert.match(script, /marketing_opt_out: true/);
+  assert.doesNotMatch(script, /console\.log\([^)]*password\)/, 'the password is never printed');
+
+  // The reminder emails are marketing: the privacy manifest says so for the email address.
+  const manifest = read('ios/App/App/PrivacyInfo.xcprivacy');
+  const email = manifest.match(/NSPrivacyCollectedDataTypeEmailAddress<\/string>[\s\S]*?<\/array>/)[0];
+  assert.match(email, /NSPrivacyCollectedDataTypePurposeDeveloperAdvertising/);
 });

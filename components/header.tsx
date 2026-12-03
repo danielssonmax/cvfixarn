@@ -84,7 +84,8 @@ export function Header() {
         <div className="flex items-center gap-2 sm:gap-3">
           {user ? (
             <>
-              <Button asChild variant="ghost" className="px-3 sm:px-4">
+              {/* Under 360px there is no room for it beside the logo. The app has it in the tab bar. */}
+              <Button asChild variant="ghost" className="px-3 sm:px-4 max-[359px]:hidden app:hidden">
                 <Link href="/profil">Mina CV</Link>
               </Button>
               <Button
