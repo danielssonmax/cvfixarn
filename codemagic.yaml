@@ -29,7 +29,7 @@ workflows:
       vars:
         XCODE_PROJECT: "ios/App/App.xcodeproj"
         XCODE_SCHEME: "App"
-        APP_STORE_APPLE_ID: "0000000000" # TODO(owner): the app's Apple ID from App Store Connect
+        APP_STORE_APPLE_ID: "MQ6DDS9LQW" # TODO(owner): the app's Apple ID from App Store Connect
       node: 22
       xcode: latest
     scripts:
