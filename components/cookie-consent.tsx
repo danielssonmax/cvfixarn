@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react"
 import { usePathname } from "next/navigation"
 import { X, Settings, Cookie } from "lucide-react"
+import { isApp } from "@/lib/app-mode"
 
 interface CookiePreferences {
   necessary: boolean
@@ -27,7 +28,9 @@ export function CookieConsent() {
   const isPrintPage = pathname === "/print"
 
   useEffect(() => {
-    if (isPrintPage) return
+    // The iOS app sets no tracking cookies and loads no tags (lib/app-mode.ts),
+    // so there is nothing to consent to: no banner and no cookie button.
+    if (isPrintPage || isApp()) return
 
     // Check if user has already made a choice
     const savedConsent = localStorage.getItem(COOKIE_CONSENT_KEY)

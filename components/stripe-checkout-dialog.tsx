@@ -6,8 +6,11 @@ import React from "react"
 import { loadStripe } from "@stripe/stripe-js"
 import { EmbeddedCheckoutProvider, EmbeddedCheckout } from "@stripe/react-stripe-js"
 import { useAuth } from "@/contexts/AuthContext"
+import { isApp } from "@/lib/app-mode"
 
-const stripePromise = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY 
+// Loaded with the page on the web, as before. Never in the iOS app, where
+// Premium is sold through Apple and this dialog is not shown (capture-payment.tsx).
+const stripePromise = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY && !isApp()
   ? loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY)
   : null
 

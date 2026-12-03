@@ -99,13 +99,65 @@ export async function getSubscriptionStatus(userId: string): Promise<Subscriptio
   return { subscribed: hasLiveSubscription, email }
 }
 
-// The column is TEXT in production, hence the strings.
+export type PremiumSource = "stripe" | "apple"
+
+/** "Function does not exist": the premium_sources migration has not run in this database. */
+function isMissingFunction(error: { code?: string; message?: string } | null): boolean {
+  return Boolean(error && (error.code === "PGRST202" || error.code === "42883"))
+}
+
+/**
+ * Records that `source` does (or no longer does) grant this user Premium
+ * (supabase/migrations/20261202000000_premium_sources.sql). premium is 'true'
+ * while any source is, so Stripe ending never ends an Apple membership, and
+ * the other way round. With `email`, a missing premium row is created.
+ *
+ * Until that migration has run, a Stripe write falls back to setting the flag
+ * directly, as before; an Apple write fails (the Apple webhook needs it).
+ */
+export async function setPremiumSource(
+  userId: string,
+  source: PremiumSource,
+  active: boolean,
+  email?: string | null,
+): Promise<{ message: string } | null> {
+  const admin = getAdmin()
+  const { data, error } = await admin.rpc("set_premium_source", {
+    p_uid: userId,
+    p_source: source,
+    p_active: active,
+    p_email: email ?? null,
+  })
+  if (!error) {
+    if (data === null && active) {
+      return { message: `no premium row for ${userId} and no email to create one` }
+    }
+    return null
+  }
+  if (!isMissingFunction(error) || source !== "stripe") return error
+
+  // Before the migration: the one flag, written as Stripe's code always did.
+  // The column is TEXT in production, hence the strings.
+  const now = new Date().toISOString()
+  const write = email
+    ? admin.from("premium").upsert({ uid: userId, email, premium: active ? "true" : "false", updated_at: now }, { onConflict: "uid" })
+    : admin.from("premium").update({ premium: active ? "true" : "false", updated_at: now }).eq("uid", userId)
+  const { error: fallbackError } = await write
+  return fallbackError
+}
+
+/** Stripe's part of Premium. */
 async function setPremiumFlag(userId: string, value: "true" | "false") {
-  const { error } = await getAdmin()
-    .from("premium")
-    .update({ premium: value, updated_at: new Date().toISOString() })
-    .eq("uid", userId)
-  return error
+  return setPremiumSource(userId, "stripe", value === "true")
+}
+
+/**
+ * Whether Stripe is what grants this row Premium. Before the migration there
+ * is only the flag, which Stripe alone wrote.
+ */
+function stripeGrants(row: { premium?: unknown; premium_sources?: unknown }): boolean {
+  if (Array.isArray(row.premium_sources)) return row.premium_sources.includes("stripe")
+  return String(row.premium).toLowerCase() === "true"
 }
 
 async function markPremium(userId: string) {
@@ -401,16 +453,19 @@ export async function syncPremiumWithSubscription(
     await stampSubscriptionUser(stripe, subscription.id, userId)
   }
 
+  // "*" rather than a column list: premium_sources exists only after its migration.
   const { data: row, error: rowError } = await getAdmin()
     .from("premium")
-    .select("premium, email")
+    .select("*")
     .eq("uid", userId)
     .maybeSingle()
   if (rowError) throw new Error(`premium lookup failed: ${rowError.message}`)
   if (!row) {
     return { decision: "keep", changed: false, status, userId, via, reason: "no_premium_row" }
   }
-  const flagged = String(row.premium).toLowerCase() === "true"
+  // Stripe's own part, not the flag: an Apple membership on the same account
+  // must neither stop a Stripe grant from being recorded nor be ended by a revoke.
+  const flagged = stripeGrants(row)
 
   // Only an ended subscription can lead to a revoke, so only then is the
   // (slower) search for the user's other subscriptions worth making.

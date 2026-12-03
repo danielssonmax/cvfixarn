@@ -36,6 +36,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const { data: authListener } = supabase.auth.onAuthStateChange(async (event, session) => {
       setUser(session?.user ?? null)
+      // Every way of signing out (the header, the editor, deleting the account):
+      // the next account on this phone must not inherit this one's App Store
+      // purchases at RevenueCat. Does nothing outside the iOS app.
+      if (event === "SIGNED_OUT") {
+        void import("@/lib/app-purchases").then(({ forgetPurchaser }) => forgetPurchaser()).catch(() => undefined)
+      }
     })
 
     return () => {

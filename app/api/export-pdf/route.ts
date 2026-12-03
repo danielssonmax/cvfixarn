@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { getRequestUserId } from '@/lib/request-user'
+import { getSubscriptionStatus } from '@/lib/subscription'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
@@ -23,6 +25,23 @@ function getBaseUrl(request: NextRequest): string {
 
 export async function POST(request: NextRequest) {
   let browser: any = null
+
+  // The PDF is what Premium sells (on the web through Stripe, in the iOS app
+  // through Apple), and each export runs a 3 GB Chromium. Only a signed-in
+  // member gets one; the editor asks the same question before it calls this.
+  const userId = await getRequestUserId(request)
+  if (!userId) {
+    return NextResponse.json({ error: 'Logga in för att ladda ned ditt CV.', code: 'login_required' }, { status: 401 })
+  }
+  try {
+    const { subscribed } = await getSubscriptionStatus(userId)
+    if (!subscribed) {
+      return NextResponse.json({ error: 'Nedladdning ingår i Premium.', code: 'premium_required' }, { status: 402 })
+    }
+  } catch (error) {
+    console.error('PDF export: membership check failed:', error instanceof Error ? error.message : String(error))
+    return NextResponse.json({ error: 'Kunde inte kontrollera ditt medlemskap. Försök igen om en stund.' }, { status: 503 })
+  }
 
   try {
     const body = await request.json()

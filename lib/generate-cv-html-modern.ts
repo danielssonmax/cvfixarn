@@ -1,5 +1,12 @@
+import { decodeEntities, escapeCvData, escapeHtml, escapeSections } from "@/lib/cv-html-escape"
+
 // Generate static HTML from CV data for Modern template
 export function generateCVHtmlModern(data: any, sectionOrder: string[], sections: any[]): string {
+  // User text is escaped here, once; rich text (description) in stripHTML below. See lib/cv-html-escape.ts.
+  data = escapeCvData(data)
+  sections = escapeSections(sections)
+  const stripHTML = (html: string): string => escapeHtml(decodeEntities(stripTags(html)))
+
   const safeText = (text: any): string => {
     if (text === null || text === undefined || text === '') return ''
     return String(text).trim()
@@ -32,7 +39,7 @@ export function generateCVHtmlModern(data: any, sectionOrder: string[], sections
     return `${start} - ${end}`
   }
 
-  const stripHTML = (html: string): string => {
+  const stripTags = (html: string): string => {
     if (!html) return ''
     return html
       .replace(/<br\s*\/?>/gi, '\n')

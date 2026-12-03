@@ -25,10 +25,11 @@ export function ProfileSidebar() {
   ]
 
   return (
-    <div className="w-64 bg-white shadow-sm">
-      <nav className="flex flex-col gap-2 p-4">
+    <div className="w-full bg-white shadow-sm md:w-64">
+      {/* A row of two on a phone, a column beside the page from md up. */}
+      <nav className="flex flex-row gap-2 p-2 md:flex-col md:p-4">
         {navigation.map((item) => (
-          <Link key={item.name} href={item.href}>
+          <Link key={item.name} href={item.href} className="flex-1 md:flex-none">
             <Button
               variant="ghost"
               className={cn(

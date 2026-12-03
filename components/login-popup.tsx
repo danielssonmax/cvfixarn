@@ -4,6 +4,8 @@ import { useState } from "react"
 import { Check } from "lucide-react"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { supabase } from "@/lib/supabase"
+import { isApp } from "@/lib/app-mode"
+import { EmailCodeStep, PasswordStep } from "@/components/app/email-code-step"
 
 interface LoginPopupProps {
   isOpen: boolean
@@ -16,6 +18,27 @@ export function LoginPopup({ isOpen, onClose, onOpenSignup }: LoginPopupProps) {
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
   const [success, setSuccess] = useState(false)
+  // In the iOS app the email's code is typed here instead of opening the link
+  // (components/app/email-code-step.tsx); "password" is for Apple's review account.
+  const [step, setStep] = useState<"email" | "code" | "password">("email")
+
+  const sendLoginEmail = async () => {
+    const { error: loginError } = await supabase.auth.signInWithOtp({
+      email: email,
+      options: {
+        shouldCreateUser: false, // Don't create new user on login
+        emailRedirectTo: `${window.location.origin}/auth/callback`,
+      },
+    })
+    if (loginError) throw loginError
+  }
+
+  const closeAndReset = () => {
+    setStep("email")
+    setSuccess(false)
+    setError("")
+    onClose()
+  }
 
   const handleLogin = async () => {
     if (!email) {
@@ -27,16 +50,13 @@ export function LoginPopup({ isOpen, onClose, onOpenSignup }: LoginPopupProps) {
     setError("")
 
     try {
-      // Send magic link to existing user
-      const { data, error: loginError } = await supabase.auth.signInWithOtp({
-        email: email,
-        options: {
-          shouldCreateUser: false, // Don't create new user on login
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
-        },
-      })
+      // Send magic link to existing user. The same email carries the code the app asks for.
+      await sendLoginEmail()
 
-      if (loginError) throw loginError
+      if (isApp()) {
+        setStep("code")
+        return
+      }
 
       setSuccess(true)
       
@@ -58,17 +78,27 @@ export function LoginPopup({ isOpen, onClose, onOpenSignup }: LoginPopupProps) {
   }
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onOpenChange={closeAndReset}>
       <DialogContent className="sm:max-w-md p-0 border-0 !duration-0 !animate-none data-[state=open]:!animate-none data-[state=closed]:!animate-none !rounded-2xl overflow-hidden">
         <DialogTitle className="sr-only">Logga in</DialogTitle>
         <div className="w-full bg-white p-6 sm:p-7">
           {/* Header */}
           <h1 className="pr-8 text-xl font-bold tracking-tight text-ink">Logga in</h1>
           <p className="mt-1.5 text-sm leading-relaxed text-ink-500">
-            Ange din e-postadress så skickar vi en inloggningslänk till dig.
+            <span className="app:hidden">Ange din e-postadress så skickar vi en inloggningslänk till dig.</span>
+            <span className="web:hidden">Ange din e-postadress så skickar vi en inloggningskod till dig.</span>
           </p>
 
-          {success ? (
+          {step === "code" ? (
+            <EmailCodeStep
+              email={email}
+              onLoggedIn={closeAndReset}
+              onBack={() => setStep("email")}
+              onResend={sendLoginEmail}
+            />
+          ) : step === "password" ? (
+            <PasswordStep initialEmail={email} onLoggedIn={closeAndReset} onBack={() => setStep("email")} />
+          ) : success ? (
             <div role="status" className="mt-4 rounded-xl border border-brand-200 bg-brand-50 p-4">
               <p className="text-sm text-brand-800 font-medium mb-1">
                 ✓ Magic link skickad!
@@ -110,16 +140,29 @@ export function LoginPopup({ isOpen, onClose, onOpenSignup }: LoginPopupProps) {
                   onClick={handleLogin}
                   disabled={isLoading}
                 >
-                  {isLoading ? "Skickar..." : "Skicka inloggningslänk"}
+                  <span className="app:hidden">{isLoading ? "Skickar..." : "Skicka inloggningslänk"}</span>
+                  <span className="web:hidden">{isLoading ? "Skickar..." : "Skicka kod"}</span>
                 </button>
               </div>
             </>
           )}
 
           {/* Info text */}
-          <p className="mt-4 text-xs leading-relaxed text-ink-400">
-            Vi skickar en säker inloggningslänk till din e-post. Klicka på länken för att logga in.
-          </p>
+          {step === "email" && (
+            <p className="mt-4 text-xs leading-relaxed text-ink-400">
+              <span className="app:hidden">Vi skickar en säker inloggningslänk till din e-post. Klicka på länken för att logga in.</span>
+              <span className="web:hidden">Vi skickar en kod till din e-post som du anger här. Inget lösenord behövs.</span>
+            </p>
+          )}
+
+          {/* App only: the login for the account Apple's reviewers use. */}
+          {step === "email" && !success && (
+            <div className="mt-2 hidden text-center app:block">
+              <button type="button" onClick={() => setStep("password")} className="text-xs text-ink-400 hover:underline">
+                Logga in med lösenord
+              </button>
+            </div>
+          )}
 
           {/* Signup link */}
           <p className="mt-5 border-t border-ink-100 pt-4 text-center text-sm text-ink-500">

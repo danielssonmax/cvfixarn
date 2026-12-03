@@ -1,22 +1,14 @@
 import { headers } from "next/headers"
 import { NextResponse } from "next/server"
 import { getStripeInstance } from "@/lib/stripe"
-import { createClient } from "@supabase/supabase-js"
 import { logSecurityEvent, SecurityEventType } from "@/lib/security-logger"
 import { createSecureApiResponse, createSecureErrorResponse } from "@/lib/security-headers"
-import { ENDED_STATUSES, syncPremiumWithSubscription } from "@/lib/subscription"
+import { ENDED_STATUSES, setPremiumSource, syncPremiumWithSubscription } from "@/lib/subscription"
 import type Stripe from "stripe"
 
 const stripe = getStripeInstance()
 
-// Service role, not anon: the premium table's RLS policy only lets the service
-// role write (see the create_premium_table migration), so an anon-key upsert
-// here is rejected and nobody gets marked as paid.
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!,
-  { auth: { persistSession: false } }
-)
+// Premium is written with the service role, in lib/subscription.ts (setPremiumSource).
 
 const endpointSecret = process.env.STRIPE_WEBHOOK_SECRET!
 
@@ -123,28 +115,9 @@ export async function POST(req: Request) {
         'low'
       )
 
-      // Update the premium status in the database
-      // Use upsert to ensure the row exists, then update premium to "true"
-      const updateData: any = { 
-        uid: userId, 
-        premium: "true",
-        updated_at: new Date().toISOString()
-      }
-      
-      // Include email if available (for cases where row might not exist yet)
-      if (customerEmail) {
-        updateData.email = customerEmail
-      }
-      
-      const { error } = await supabase
-        .from("premium")
-        .upsert(
-          updateData,
-          { 
-            onConflict: "uid",
-            ignoreDuplicates: false
-          }
-        )
+      // Record Stripe as a source of Premium (an Apple membership on the same
+      // account is left alone). With the email, a missing premium row is created.
+      const error = await setPremiumSource(userId, "stripe", true, customerEmail || null)
 
       if (error) {
         console.error("Error updating premium status:", error)

@@ -140,5 +140,15 @@ module.exports = {
       },
     },
   },
-  plugins: [require("tailwindcss-animate"), require("@tailwindcss/typography")],
+  plugins: [
+    require("tailwindcss-animate"),
+    require("@tailwindcss/typography"),
+    // `app:` applies only inside the iOS app, `web:` only outside it. The app
+    // sets data-app on <html> before the first paint (lib/app-mode.ts), so the
+    // server's HTML is the same for everyone and nothing flickers.
+    require("tailwindcss/plugin")(({ addVariant }) => {
+      addVariant("app", "html[data-app] &")
+      addVariant("web", "html:not([data-app]) &")
+    }),
+  ],
 }

@@ -6,6 +6,8 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/contexts/AuthContext"
 import { getGclid, getGbraid, getReferrer } from "@/lib/gclid-utils"
+import { isApp } from "@/lib/app-mode"
+import { EmailCodeStep } from "@/components/app/email-code-step"
 
 interface SignupPopupProps {
   isOpen: boolean
@@ -19,9 +21,12 @@ export function SignupPopup({ isOpen, onClose, onOpenLogin, onSignupSuccess }: S
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
   const [magicLinkSent, setMagicLinkSent] = useState(false)
+  // The iOS app: the account exists, and its login email's code is typed here
+  // instead of opening the link (components/app/email-code-step.tsx).
+  const [codeStep, setCodeStep] = useState(false)
   const { checkAuthStatus } = useAuth()
 
-  const sendMagicLink = async (emailAddress: string) => {
+  const requestLoginEmail = async (emailAddress: string) => {
     const { error: otpError } = await supabase.auth.signInWithOtp({
       email: emailAddress,
       options: {
@@ -29,7 +34,22 @@ export function SignupPopup({ isOpen, onClose, onOpenLogin, onSignupSuccess }: S
       },
     })
     if (otpError) throw otpError
+  }
+
+  const sendMagicLink = async (emailAddress: string) => {
+    await requestLoginEmail(emailAddress)
+    if (isApp()) {
+      setCodeStep(true)
+      return
+    }
     setMagicLinkSent(true)
+  }
+
+  const handleCodeLogin = async () => {
+    await checkAuthStatus()
+    setCodeStep(false)
+    onClose()
+    onSignupSuccess?.()
   }
 
   const handleSignup = async () => {
@@ -155,7 +175,14 @@ export function SignupPopup({ isOpen, onClose, onOpenLogin, onSignupSuccess }: S
             Ladda ned ditt CV som PDF, spara och redigera när som helst—allt på ett ställe.
           </p>
 
-          {magicLinkSent ? (
+          {codeStep ? (
+            <EmailCodeStep
+              email={email}
+              onLoggedIn={() => void handleCodeLogin()}
+              onBack={() => setCodeStep(false)}
+              onResend={() => requestLoginEmail(email)}
+            />
+          ) : magicLinkSent ? (
             <div className="mt-4">
               <div role="status" className="rounded-xl border border-brand-200 bg-brand-50 p-4">
                 <p className="text-sm text-brand-800 font-medium mb-1">

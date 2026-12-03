@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Ingen anslutning</title>
+  <style>
+    html, body { height: 100%; margin: 0; }
+    body {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 24px; box-sizing: border-box; text-align: center;
+      font-family: -apple-system, system-ui, sans-serif; color: #16233a; background: #FFFFFF;
+    }
+    h1 { font-size: 22px; margin: 0 0 8px; }
+    p { font-size: 16px; line-height: 1.5; margin: 0 0 24px; color: #56657f; max-width: 320px; }
+    button {
+      font: inherit; font-weight: 600; color: #16233a; background: #c5fe34;
+      border: 1px solid #b5ea30; border-radius: 999px; padding: 14px 28px;
+    }
+    button:disabled { opacity: 0.6; }
+  </style>
+</head>
+<body>
+  <h1>Ingen anslutning</h1>
+  <p>CVfixaren kunde inte nås. Kontrollera din internetanslutning och försök igen. Dina sparade CV finns kvar.</p>
+  <button id="retry" type="button">Försök igen</button>
+  <script>
+    // Shown by the app when the site does not load (capacitor.config.ts: server.errorPath).
+    var SITE = 'https://www.cvfixaren.se/';
+    var button = document.getElementById('retry');
+    function retry() {
+      button.disabled = true;
+      button.textContent = 'Ansluter…';
+      window.location.replace(SITE);
+    }
+    button.addEventListener('click', retry);
+    // Back online: try again without being asked.
+    window.addEventListener('online', retry);
+  </script>
+</body>
+</html>

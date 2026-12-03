@@ -98,6 +98,8 @@ import { cn } from "@/lib/utils"
 import { useAuth } from "@/contexts/AuthContext"
 import { toast } from "@/components/ui/use-toast"
 import { supabase } from "@/lib/supabase"
+import { authHeaders, getAccessToken } from "@/lib/auth-token"
+import { saveFile } from "@/lib/app-shell"
 import { createClientComponentClient } from '@supabase/auth-helpers-nextjs'
 import { pdf } from '@react-pdf/renderer'
 import { DefaultPDFTemplate } from "./templates/default-pdf-template"
@@ -868,6 +870,7 @@ const ResumeEditor = forwardRef<ResumeEditorHandle, ResumeEditorProps>(({ select
         setShouldRedirect(true)
         const response = await fetch('/api/get-user-cvs', {
           credentials: 'include',
+          headers: await authHeaders(supabaseClient),
         })
         const result = await response.json()
         
@@ -1352,10 +1355,11 @@ const ResumeEditor = forwardRef<ResumeEditorHandle, ResumeEditorProps>(({ select
       const loadCVFromDatabase = async () => {
         try {
           // Load by ID; include user_id if logged in for ownership verification
-          const url = user
-            ? `/api/load-cv?id=${cvId}&user_id=${user.id}`
-            : `/api/load-cv?id=${cvId}`
-          const response = await fetch(url, { credentials: 'include' })
+          // The server returns a CV only to its owner, identified by the token.
+          const response = await fetch(`/api/load-cv?id=${encodeURIComponent(cvId)}`, {
+            credentials: 'include',
+            headers: await authHeaders(supabaseClient),
+          })
           const result = await response.json()
           
           if (result.success && result.cv) {
@@ -1980,8 +1984,8 @@ const ResumeEditor = forwardRef<ResumeEditorHandle, ResumeEditorProps>(({ select
       // User is logged in - ONLY save to database, NEVER to localStorage
       try {
         // Get access token for header-based auth fallback
-        const { data: { session } } = await supabaseClient.auth.getSession()
-        const accessToken = session?.access_token
+        // The session login keeps is lib/supabase's; the cookie client is often empty.
+        const accessToken = await getAccessToken(supabaseClient)
         
         // Get current form values
         const currentFormData = form.getValues()
@@ -2322,8 +2326,8 @@ const ResumeEditor = forwardRef<ResumeEditorHandle, ResumeEditorProps>(({ select
 
       if (user && user.id) {
         // Save via the same API endpoint as autosave
-        const { data: { session } } = await supabaseClient.auth.getSession()
-        const accessToken = session?.access_token
+        // The session login keeps is lib/supabase's; the cookie client is often empty.
+        const accessToken = await getAccessToken(supabaseClient)
         
         const response = await fetch('/api/save-cv', {
           method: 'POST',
@@ -2489,6 +2493,8 @@ const ResumeEditor = forwardRef<ResumeEditorHandle, ResumeEditorProps>(({ select
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          // The server checks login and Premium before it renders the PDF.
+          ...(await authHeaders(supabaseClient)),
         },
         body: JSON.stringify({
           data: pdfData,
@@ -2511,15 +2517,9 @@ const ResumeEditor = forwardRef<ResumeEditorHandle, ResumeEditorProps>(({ select
       // Get PDF blob from response
       const blob = await response.blob()
 
-      // Download the PDF
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = cvName || 'cv.pdf'
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
-      URL.revokeObjectURL(url)
+      // On the web a download; in the iOS app, whose web view ignores download
+      // links, the file is written to the phone and the share sheet opens on it.
+      await saveFile(blob, cvName || 'cv')
 
 
       toast({
@@ -2905,7 +2905,7 @@ const ResumeEditor = forwardRef<ResumeEditorHandle, ResumeEditorProps>(({ select
 
   return (
     <FormProvider {...form}>
-      <div className="flex flex-col h-screen">
+      <div className="flex flex-col h-screen app:h-[calc(100vh_-_var(--app-top))]">
         {/* Header */}
         <header className="relative z-20 flex h-14 shrink-0 items-center gap-2 border-b border-ink-100 bg-white px-3 sm:h-16 sm:gap-4 sm:px-6">
           <div className="flex flex-1 basis-0 items-center gap-3 sm:gap-4">
@@ -3604,7 +3604,7 @@ const ResumeEditor = forwardRef<ResumeEditorHandle, ResumeEditorProps>(({ select
           role="dialog"
           aria-modal="true"
           aria-label="Förhandsgranska CV"
-          className="fixed inset-0 z-[90] flex flex-col bg-ink animate-fade-in sm:hidden"
+          className="fixed inset-0 z-[90] flex flex-col bg-ink animate-fade-in sm:hidden app:pt-[var(--app-top)]"
         >
           <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-white/10 px-2">
             <button

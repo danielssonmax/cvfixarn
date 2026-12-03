@@ -14,6 +14,8 @@ import { JOB_AD_MAX_LENGTH, JOB_AD_MIN_LENGTH } from "@/lib/cv-optimize/prompt"
 import type { OptimizeCvInput, OptimizeResult, Proposal } from "@/lib/cv-optimize/types"
 import { JOBS_SOURCE_LABEL } from "@/lib/jobs/format"
 import { supabase } from "@/lib/supabase"
+import { isApp } from "@/lib/app-mode"
+import { AiConsentPanel, hasAiConsent } from "@/components/app/ai-consent"
 
 /** An ad from /api/jobs/ad/<id>, used to start the dialog with the text already in place. */
 export interface CvOptimizeJobAd {
@@ -65,6 +67,8 @@ export function CvOptimizeDialog({
   const [nextStep, setNextStep] = useState<NextStep>(null)
   const [result, setResult] = useState<OptimizeResult | null>(null)
   const [checked, setChecked] = useState<Record<string, boolean>>({})
+  // In the iOS app the CV goes to the AI provider only after the user has said yes (components/app/ai-consent.tsx).
+  const [askConsent, setAskConsent] = useState(false)
 
   // The headline goes first: it is usually the job title, the one keyword the
   // ad's body text often leaves out.
@@ -98,6 +102,7 @@ export function CvOptimizeDialog({
     setNextStep(null)
     setResult(null)
     setChecked({})
+    setAskConsent(false)
   }, [])
 
   const handleClose = useCallback(() => {
@@ -171,6 +176,14 @@ export function CvOptimizeDialog({
     }
   }, [jobAd, getCv])
 
+  const requestAnalysis = useCallback(() => {
+    if (isApp() && !hasAiConsent()) {
+      setAskConsent(true)
+      return
+    }
+    void analyse()
+  }, [analyse])
+
   const selected = useMemo(
     () => (result?.proposals || []).filter((p) => checked[p.id]),
     [result, checked]
@@ -210,8 +223,19 @@ export function CvOptimizeDialog({
           </DialogDescription>
         </DialogHeader>
 
+        {/* -------------------------------------------- AI consent (iOS app) */}
+        {askConsent && status !== "ready" && (
+          <AiConsentPanel
+            onAccept={() => {
+              setAskConsent(false)
+              void analyse()
+            }}
+            onDecline={() => setAskConsent(false)}
+          />
+        )}
+
         {/* ---------------------------------------------------------- input */}
-        {status !== "ready" && (
+        {!askConsent && status !== "ready" && (
           <div className="space-y-4">
             <div>
               <label htmlFor="job-ad" className="mb-1.5 block text-sm font-medium text-gray-900">
@@ -291,7 +315,7 @@ export function CvOptimizeDialog({
                 Avbryt
               </Button>
               <Button
-                onClick={analyse}
+                onClick={requestAnalysis}
                 disabled={tooShort || tooLong || status === "loading"}
               >
                 {status === "loading" ? (

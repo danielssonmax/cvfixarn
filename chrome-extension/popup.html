@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Jobbmatchning | CVfixaren</title>
+  <link rel="stylesheet" href="popup.css">
+  <script type="module" src="popup.mjs"></script>
+</head>
+<body>
+  <header class="brand"><div class="wordmark"><img src="icons/32.png" width="28" height="28" alt=""><span>CVfixaren<span class="brand-dot">.</span></span></div><span class="local-badge"><span></span> På din dator</span></header>
+  <main>
+    <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+    <section id="onboarding" aria-labelledby="welcome-title" hidden>
+      <p class="eyebrow">JOBBMATCHNING</p>
+      <h1 id="welcome-title">Passar jobbet<br>dina kvalifikationer?</h1>
+      <p class="lead">Jämför det du kan med kraven i annonsen. Se vad som matchar och vad du behöver kontrollera.</p>
+      <div class="privacy-box">
+        <h2>Dina uppgifter stannar här</h2>
+        <ul class="privacy-list">
+          <li>Dina kvalifikationer används för textmatchning på din dator.</li>
+          <li>Synlig sidtext, rubrik och webbplatsens namn läses för att hämta annonsen, först när du klickar på ”Läs jobbannonsen”.</li>
+          <li>Inga uppgifter skickas till CVfixaren, AI-tjänster eller andra mottagare.</li>
+          <li>Du väljer själv om kvalifikationerna ska sparas lokalt. Annonser och resultat sparas inte.</li>
+        </ul>
+        <a href="privacy.html" target="_blank" rel="noopener noreferrer">Läs integritetspolicyn</a>
+      </div>
+      <p class="small">När du fortsätter godkänner du denna lokala behandling. Ditt val sparas. Du kan radera alla sparade uppgifter och återkalla godkännandet i tillägget.</p>
+      <button id="accept" class="primary full" type="button">Godkänn och börja</button>
+      <button id="decline" class="text-button full" type="button">Inte nu</button>
+    </section>
+
+    <div id="workspace" hidden>
+      <nav class="steps" aria-label="Arbetssteg">
+        <button id="profile-tab" type="button" aria-current="step"><span>1</span> Mina kvalifikationer</button>
+        <button id="job-tab" type="button"><span>2</span> Jämför jobb</button>
+      </nav>
+      <section id="profile-panel" aria-labelledby="profile-title">
+        <p class="eyebrow">DET HÄR KAN DU</p>
+        <h1 id="profile-title">Din erfarenhet räknas.</h1>
+        <p class="lead">Skriv dina kompetenser, utbildningar, språk och behörigheter. Ta gärna med antal år och nivå.</p>
+        <form id="profile-form">
+          <label for="qualifications">Mina kvalifikationer</label>
+          <textarea id="qualifications" rows="7" maxlength="6000" required placeholder="Exempel:&#10;3 års erfarenhet av kundservice&#10;Gymnasieutbildning inom ekonomi&#10;Excel och löpande bokföring&#10;Flytande svenska, god engelska&#10;B-körkort" aria-describedby="profile-hint" spellcheck="false"></textarea>
+          <p id="profile-hint" class="small">Skriv bara det som behövs för jobbet. Utelämna namn, personnummer, kontaktuppgifter och känsliga uppgifter.</p>
+          <label class="check-row"><input id="remember" type="checkbox"><span>Spara kvalifikationerna på den här datorn<span class="small">Valfritt. Ingen synkronisering till ditt Google-konto.</span></span></label>
+          <button class="primary full" id="use-profile" type="submit">Använd mina kvalifikationer <span aria-hidden="true">→</span></button>
+          <p class="small center" id="save-state">Utan sparande försvinner texten när du stänger tillägget.</p>
+        </form>
+      </section>
+
+      <section id="job-panel" aria-labelledby="job-title" hidden>
+        <p class="eyebrow">FRÅN ANNONS TILL ÖVERBLICK</p>
+        <h1 id="job-title">Kolla nästa jobb.</h1>
+        <p class="lead">Öppna en jobbannons, till exempel i Platsbanken. Hämta texten och kontrollera den innan du jämför.</p>
+        <div class="read-box">
+          <p>Vid klick läses synlig text från den öppna fliken. All bearbetning sker på din dator.</p>
+          <button id="read-ad" class="primary full" type="button">Läs jobbannonsen</button>
+        </div>
+        <details id="ad-editor">
+          <summary>Klistra in eller redigera annonstext</summary>
+          <label for="ad-text">Jobbannonsens text</label>
+          <textarea id="ad-text" rows="8" maxlength="24000" placeholder="Klistra in en annons om sidan inte går att läsa." spellcheck="false"></textarea>
+          <p class="small">Kontrollera att alla krav är med och att texten gäller en enda tjänst. Texten försvinner när tillägget stängs.</p>
+        </details>
+        <p id="ad-source" class="small" hidden></p>
+        <button id="compare" class="secondary full" type="button">Jämför med mina kvalifikationer</button>
+      </section>
+
+      <section id="results" aria-labelledby="result-title" hidden>
+        <div class="result-heading"><p class="eyebrow">DIN JÄMFÖRELSE</p><button id="edit-ad" class="text-button" type="button">Ändra annons</button></div>
+        <h1 id="result-title" tabindex="-1">Krav att gå igenom</h1>
+        <p id="result-job" class="small"></p>
+        <div class="result-summary" aria-live="polite"><strong id="summary-title"></strong><p id="summary-text"></p></div>
+        <p class="small">Det här är enkel textmatchning, inte en AI-bedömning. Ordträffar bevisar inte att du uppfyller ett krav. Bekräfta varje rad och kontrollera originalannonsen. Krav kan ha missats eller tolkats fel.</p>
+        <div id="requirements"></div>
+        <div class="add-requirement">
+          <label for="extra-requirement">Saknas ett krav?</label>
+          <textarea id="extra-requirement" rows="2" maxlength="1000" placeholder="Lägg till ett krav från annonsen"></textarea>
+          <button id="add-requirement" class="secondary full" type="button">Lägg till kravet</button>
+        </div>
+        <a class="cv-link" href="https://www.cvfixaren.se/" target="_blank" rel="noopener noreferrer">Jobba vidare med ditt CV på CVfixaren.se <span aria-hidden="true">↗</span></a>
+        <p class="small">Öppnar webbplatsen. Dina kvalifikationer och resultat följer inte med.</p>
+      </section>
+      <footer class="settings"><a href="privacy.html" target="_blank" rel="noopener noreferrer">Integritet</a><button id="delete-data" class="text-button danger" type="button">Radera data och återkalla</button></footer>
+    </div>
+  </main>
+</body>
+</html>

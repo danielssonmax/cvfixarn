@@ -8,31 +8,32 @@ import { generateCVHtmlExecutive } from '@/lib/generate-cv-html-executive'
 import { generateCVHtmlTimeline } from '@/lib/generate-cv-html-timeline'
 import { buildCvThemeCss, cvThemeClass } from '@/lib/cv-templates/themes'
 
+// Characters that cannot end a declaration, a rule or the <style> element.
+// Every value the editor sends passes unchanged (font sizes arrive as "M" and
+// so on, which the browser ignores as before); anything else gets the default.
+const CSS_WORD = /^[\w.%#-]{1,40}$/
+const CSS_COLOR = /^[#\w(),.%\s-]{1,40}$/
+
+/** A style value from the request, or the fallback when it is anything but `pattern`. */
+function cssValue(value: unknown, pattern: RegExp, fallback: string): string {
+  const text = typeof value === 'number' && Number.isFinite(value) ? String(value) : value
+  return typeof text === 'string' && pattern.test(text.trim()) ? text.trim() : fallback
+}
+
 export default function PrintPage() {
   const [cvData, setCvData] = useState<any>(null)
   const [htmlContent, setHtmlContent] = useState<string>('')
 
   useEffect(() => {
-    // Get CV data from URL params or localStorage
-    const urlParams = new URLSearchParams(window.location.search)
-    const dataParam = urlParams.get('data')
-    
-    if (dataParam) {
+    // The CV comes from localStorage only, where /api/export-pdf puts it
+    // before Puppeteer opens this page. A ?data= parameter used to be read as
+    // well, which let any link render arbitrary markup on cvfixaren.se.
+    const storedData = localStorage.getItem('cv-print-data')
+    if (storedData) {
       try {
-        const decodedData = JSON.parse(decodeURIComponent(dataParam))
-        setCvData(decodedData)
+        setCvData(JSON.parse(storedData))
       } catch (error) {
-        console.error('Failed to parse CV data:', error)
-      }
-    } else {
-      // Fallback to localStorage
-      const storedData = localStorage.getItem('cv-print-data')
-      if (storedData) {
-        try {
-          setCvData(JSON.parse(storedData))
-        } catch (error) {
-          console.error('Failed to parse stored CV data:', error)
-        }
+        console.error('Failed to parse stored CV data:', error)
       }
     }
   }, [])
@@ -98,11 +99,12 @@ export default function PrintPage() {
   }
 
   const selectedFont = cvData?.selectedFont || 'Helvetica'
-  const fontSize = cvData?.fontSize || '14px'
-  const fontFamily = selectedFont === 'Poppins' ? "'Poppins', sans-serif" : selectedFont === 'Inter' ? "'Inter', sans-serif" : selectedFont || "'Helvetica', sans-serif"
-  const lineHeight = cvData?.lineHeight || '1.5'
-  const headerColor = cvData?.headerColor || '#000000'
-  const textColor = cvData?.textColor || '#000000'
+  // These go into a <style> element as they are (see CSS_WORD above).
+  const fontSize = cssValue(cvData?.fontSize, CSS_WORD, '14px')
+  const fontFamily = selectedFont === 'Poppins' ? "'Poppins', sans-serif" : selectedFont === 'Inter' ? "'Inter', sans-serif" : cssValue(selectedFont, /^[\w '",.-]{1,80}$/, "'Helvetica', sans-serif")
+  const lineHeight = cssValue(cvData?.lineHeight, CSS_WORD, '1.5')
+  const headerColor = cssValue(cvData?.headerColor, CSS_COLOR, '#000000')
+  const textColor = cssValue(cvData?.textColor, CSS_COLOR, '#000000')
 
   // Theme layer. Both are "" for the five original templates, so their PDF
   // output is byte-for-byte what it was before.

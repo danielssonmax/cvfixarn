@@ -1,8 +1,10 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Check } from "lucide-react"
 import StripeCheckoutDialog from "./stripe-checkout-dialog"
+import { AppPaywall } from "@/components/app/app-paywall"
+import { isApp } from "@/lib/app-mode"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import Image from "next/image"
 import { JobMatchCard } from "@/components/job-match-card"
@@ -18,6 +20,11 @@ interface CapturePaymentProps {
 
 export default function CapturePayment({ isOpen, onClose, onPaymentSuccess, jobMatch }: CapturePaymentProps) {
   const [isDialogOpen, setIsDialogOpen] = useState(false)
+  // In the iOS app Premium is sold through Apple only (App Store guideline
+  // 3.1.1): no Stripe checkout, card logos or web price there. Read after
+  // mounting, so the server's HTML is the same for everyone.
+  const [inApp, setInApp] = useState(false)
+  useEffect(() => setInApp(isApp()), [])
 
   // Fixed when the dialog opens: a line that turned up a moment later would
   // move the button under the cursor.
@@ -34,6 +41,10 @@ export default function CapturePayment({ isOpen, onClose, onPaymentSuccess, jobM
 
   const handlePaymentSuccess = () => {
     onPaymentSuccess()
+  }
+
+  if (inApp) {
+    return <AppPaywall isOpen={isOpen} onClose={onClose} onPremium={onPaymentSuccess} />
   }
 
   return (

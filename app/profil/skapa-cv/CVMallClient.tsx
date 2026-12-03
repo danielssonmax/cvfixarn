@@ -553,7 +553,9 @@ export default function CVMallClient() {
   }
 
   return (
-    <div className="flex flex-col h-screen overflow-hidden">
+    // data-app-fullscreen: in the iOS app the editor fills the screen below the
+    // status bar, with its own bottom bar instead of the tab bar (app/globals.css).
+    <div data-app-fullscreen className="flex flex-col h-screen overflow-hidden app:h-[calc(100vh_-_var(--app-top))]">
       {/* Main content */}
       <main className="flex-1 overflow-hidden flex-col">
         <ResumeEditor 

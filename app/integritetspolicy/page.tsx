@@ -20,7 +20,8 @@ export const metadata: Metadata = {
   },
 }
 
-const LAST_UPDATED = "18 november 2026"
+// DRAFT for the iOS app (Apple, RevenueCat, account deletion): set the date the day it is published.
+const LAST_UPDATED = "2 december 2026"
 
 export default function IntegritetspolicyPage() {
   const supportMail = (
@@ -37,7 +38,8 @@ export default function IntegritetspolicyPage() {
           <p>Senast uppdaterad: {LAST_UPDATED}</p>
           <p>
             Här beskriver vi vilka personuppgifter {company.name} behandlar, varför vi gör det, vilka leverantörer som
-            hjälper oss och vilka rättigheter du har. Policyn gäller webbplatsen cvfixaren.se och de mejl vi skickar.
+            hjälper oss och vilka rättigheter du har. Policyn gäller webbplatsen cvfixaren.se, appen CVfixaren för iPhone
+            och de mejl vi skickar.
           </p>
 
           <h2>Kort sammanfattning</h2>
@@ -51,7 +53,8 @@ export default function IntegritetspolicyPage() {
               Sökningar efter lediga jobb skickas till Arbetsförmedlingen utan ditt namn och utan din e-postadress.
             </li>
             <li>
-              Vill du ha ett utdrag, rätta något eller radera ditt konto mejlar du {supportMail}.
+              Ditt konto raderar du själv under Konto, på webbplatsen eller i appen. Vill du ha ett utdrag eller rätta
+              något mejlar du {supportMail}.
             </li>
           </ul>
 
@@ -94,6 +97,12 @@ export default function IntegritetspolicyPage() {
             Betalningen sker hos Stripe. Kortuppgifterna lämnar du direkt till Stripe och vi ser aldrig ditt fullständiga
             kortnummer. Vi får veta att betalningen har gått igenom, vilken e-postadress som användes och en referens
             till köpet och medlemskapet hos Stripe.
+          </p>
+          <p>
+            Köper du Premium i appen för iPhone sker betalningen hos Apple, i App Store, och Apple hanterar dina
+            betalningsuppgifter. Köpet kopplas till ditt konto hos oss via tjänsten RevenueCat. Vi får veta att
+            medlemskapet är aktivt, när det förnyas eller upphör och en referens till köpet, men inte ditt namn,
+            ditt Apple-ID eller dina betalningsuppgifter.
           </p>
 
           <h3>Mejl från oss</h3>
@@ -252,6 +261,14 @@ export default function IntegritetspolicyPage() {
               kortuppgifter du lämnar där.
             </li>
             <li>
+              <strong>Apple</strong> (Irland och USA): betalning av Premium som köps i appen för iPhone. Apple ansvarar
+              självt för de betalningsuppgifter du lämnar i App Store.
+            </li>
+            <li>
+              <strong>RevenueCat</strong> (USA): kopplar köp i App Store till ditt konto och talar om för oss när
+              medlemskapet är aktivt. Bara när du använder appen för iPhone.
+            </li>
+            <li>
               <strong>Resend</strong> (USA): utskick av påminnelser och jobbmejl.
             </li>
             <li>
@@ -291,7 +308,9 @@ export default function IntegritetspolicyPage() {
           <ul>
             <li>
               <strong>Konto och CV:n</strong> sparas så länge du har ett konto hos oss. Enskilda CV:n kan du själv radera
-              under Mina CV. Kontot finns kvar tills du ber oss radera det.
+              under Mina CV. Kontot finns kvar tills du raderar det under Konto eller ber oss radera det. När kontot
+              raderas tas dina CV:n, påminnelser och jobbevakningar bort, och ett medlemskap som du har köpt på
+              webbplatsen avslutas. Ett medlemskap som du har köpt i App Store avslutar du själv hos Apple.
             </li>
             <li>
               <strong>Utkast i webbläsaren</strong> ligger kvar i din webbläsare tills det har sparats till ditt konto
@@ -356,6 +375,13 @@ export default function IntegritetspolicyPage() {
             webbläsarens inställningar.
           </p>
 
+          <h3>I appen för iPhone</h3>
+          <p>
+            Appen visar inte cookie-rutan, eftersom den inte laddar Google Tag Manager eller Googles tagg, inte skickar
+            någon besöksstatistik till Vercel och inte sparar annonsers klick-id. Det som beskrivs nedan om inloggning, CV-utkast och
+            typsnitt gäller även i appen.
+          </p>
+
           <h3>Det här styrs inte av cookie-valet</h3>
           <ul>
             <li>Din inloggning, som sparas i webbläsaren så att du slipper logga in på nytt.</li>
@@ -397,7 +423,8 @@ export default function IntegritetspolicyPage() {
             <li>radera ett CV under Mina CV</li>
             <li>ändra ditt cookie-val via cookie-ikonen nere till vänster</li>
             <li>avregistrera dig från påminnelser och jobbmejl via länken i mejlet</li>
-            <li>avsluta ditt medlemskap under Konto</li>
+            <li>avsluta ditt medlemskap under Konto, eller i dina Apple-inställningar om du köpte det i appen</li>
+            <li>radera ditt konto under Konto</li>
           </ul>
 
           <h2>9. Klagomål</h2>

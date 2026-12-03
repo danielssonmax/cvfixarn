@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 import { isTitleConflict, nextTitle } from '@/lib/cv-title'
+import { getRequestUserId } from '@/lib/request-user'
 
 export const runtime = 'nodejs'
 
@@ -12,26 +13,15 @@ export async function POST(request: Request) {
     const requestData = await request.json()
     const { user_id, id, title, data } = requestData
 
-    // Try to get user from Authorization header if not in body
-    let userId = user_id
-    const auth = request.headers.get('authorization') || ''
-    const token = auth.startsWith('Bearer ') ? auth.slice(7) : null
-
-    if (token && !userId) {
-      // Verify token and get user ID
-      const authClient = createClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-        { auth: { persistSession: false } }
-      )
-      const { data: userData, error: jwtErr } = await authClient.auth.getUser(token)
-      if (!jwtErr && userData.user) {
-        userId = userData.user.id
-      }
-    }
-
+    // The account is the caller's own, from their access token or session
+    // cookie. A user_id in the body is never trusted: it used to let anyone
+    // write CVs into any account.
+    const userId = await getRequestUserId(request)
     if (!userId) {
-      return NextResponse.json({ success: false, error: 'User ID is required' }, { status: 400 })
+      return NextResponse.json({ success: false, error: 'Not signed in' }, { status: 401 })
+    }
+    if (user_id && user_id !== userId) {
+      return NextResponse.json({ success: false, error: 'Not your account' }, { status: 403 })
     }
 
     if (!data) {
