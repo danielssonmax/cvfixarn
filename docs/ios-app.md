@@ -174,6 +174,19 @@ enough access gets 403, not 401. Check these:
 The workflow's first step (`app-store-connect apps get`) now catches this in seconds, before
 the build. It also checks that `APP_STORE_APPLE_ID` is the app's numeric Apple ID.
 
+**If the last step fails with "Complete test information is required"**, the build itself is
+fine: it is uploaded, processed and available to internal testers. The failure comes from
+`submit_to_testflight`, which also sends the build to Beta App Review for external testers.
+Fill in the app's TestFlight > **Test Information** page once:
+
+- the beta app description
+- the feedback email
+- the review contact: first and last name, phone number and email
+- sign-in information: the review account's email and password, with "Sign-in required"
+  ticked
+
+After that, a processed build can be added to an external group by hand, without a new build.
+
 ### Supabase
 
 1. **Auth > Email templates.** Keep the link and add the code to both **Magic Link** (existing

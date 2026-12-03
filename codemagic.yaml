@@ -30,8 +30,7 @@ workflows:
       vars:
         XCODE_PROJECT: "ios/App/App.xcodeproj"
         XCODE_SCHEME: "App"
-        # TODO(owner): the app's Apple ID: digits only, like Bostadscentralen's 6840949689.
-        # App Store Connect > Apps > CVfixaren > App Information > Apple ID. Not the Team ID or Key ID.
+        # The app's Apple ID (App Store Connect > App Information): digits, not the Team ID or Key ID.
         APP_STORE_APPLE_ID: "6842340703"
       node: 22
       xcode: latest
@@ -69,5 +68,8 @@ workflows:
     publishing:
       app_store_connect:
         auth: integration
-        # Internal testers get the build as soon as Apple has processed it.
+        # Internal testers get the build once Apple has processed it, with or without this line.
+        # This line also submits it to Beta App Review for external testers. That needs
+        # TestFlight > Test Information filled in (feedback email, review contact, sign-in);
+        # without it the upload succeeds but this step fails the build.
         submit_to_testflight: true
